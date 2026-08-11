@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full bg-emerald-50/40 text-slate-800">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Repair & Service Request Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PapaParse CSV Parser CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <!-- Sarabun Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f0fdf4; }
+        ::-webkit-scrollbar-thumb { background: #a7f3d0; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6ee7b7; }
+        
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; color: black !important; }
+            .print-card { border: 1px solid #e2e8f0 !important; background: white !important; color: black !important; box-shadow: none !important; }
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col overflow-x-hidden">
+
+    <header class="bg-white/90 backdrop-blur border-b border-emerald-200/80 sticky top-0 z-30 px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-4 no-print shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="p-2.5 bg-emerald-100 text-emerald-700 rounded-xl border border-emerald-200">
+                <i data-lucide="monitor-dot" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-slate-900 tracking-wide flex items-center gap-2">
+                    IT Repair & Service Dashboard
+                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">v2.5 Light Green</span>
+                </h1>
+                <p class="text-xs text-slate-500">ระบบรายงานสถิติ วิเคราะห์ข้อมูล และติดตามการแจ้งขอใช้บริการระบบคอมพิวเตอร์</p>
+            </div>
+        </div>
+
+        <!-- File Upload & Actions -->
+        <div class="flex items-center gap-3 flex-wrap">
+            <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-all shadow-md shadow-emerald-600/20">
+                <i data-lucide="file-up" class="w-4 h-4"></i>
+                <span>นำเข้าไฟล์ CSV ของคุณ</span>
+                <input type="file" id="csvFileInput" accept=".csv" class="hidden">
+            </label>
+            <button id="resetDataBtn" class="bg-white hover:bg-emerald-50 text-slate-700 px-3.5 py-2 rounded-lg border border-emerald-200 text-xs font-medium flex items-center gap-2 transition-all shadow-sm">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 text-emerald-600"></i>
+                <span>ตัวอย่างข้อมูล</span>
+            </button>
+            <button onclick="window.print()" class="bg-white hover:bg-emerald-50 text-slate-700 px-3.5 py-2 rounded-lg border border-emerald-200 text-xs font-medium flex items-center gap-2 transition-all shadow-sm">
+                <i data-lucide="printer" class="w-4 h-4 text-teal-600"></i>
+                <span>พิมพ์รายงาน</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-6">
+
+        <section class="bg-white border border-emerald-200/80 rounded-2xl p-4 sm:p-5 shadow-sm no-print">
+            <div class="flex items-center justify-between mb-4 border-b border-emerald-100 pb-3">
+                <div class="flex items-center gap-2 text-emerald-700 font-semibold text-sm">
+                    <i data-lucide="filter" class="w-4 h-4"></i>
+                    <span>ตัวกรองข้อมูลเชิงลึก (Interactive Filters)</span>
+                </div>
+                <button id="clearFiltersBtn" class="text-xs text-slate-500 hover:text-emerald-700 flex items-center gap-1 transition">
+                    <i data-lucide="x-circle" class="w-3.5 h-3.5"></i> ล้างตัวกรองทั้งหมด
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                <!-- Search Keyword -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ค้นหา (ID / ชื่อ / อาการ)</label>
+                    <div class="relative">
+                        <input type="text" id="searchInput" placeholder="พิมพ์คำค้นหา..." class="w-full bg-emerald-50/40 border border-emerald-200 rounded-lg px-3 py-1.5 pl-8 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5"></i>
+                    </div>
+                </div>
+
+                <!-- Month Filter -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">เดือนที่แจ้ง (Month)</label>
+                    <select id="monthFilter" class="w-full bg-emerald-50/40 border border-emerald-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white">
+                        <option value="ALL">ทุกเดือน</option>
+                    </select>
+                </div>
+
+                <!-- Status Filter -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">สถานะงาน (Status)</label>
+                    <select id="statusFilter" class="w-full bg-emerald-50/40 border border-emerald-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white">
+                        <option value="ALL">ทุกสถานะ</option>
+                    </select>
+                </div>
+
+                <!-- Category Filter -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">หมวดหมู่ปัญหา (Category)</label>
+                    <select id="categoryFilter" class="w-full bg-emerald-50/40 border border-emerald-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white">
+                        <option value="ALL">ทุกหมวดหมู่</option>
+                    </select>
+                </div>
+
+                <!-- Department Filter -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">แผนกผู้แจ้ง (Department)</label>
+                    <select id="deptFilter" class="w-full bg-emerald-50/40 border border-emerald-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white">
+                        <option value="ALL">ทุกแผนก</option>
+                    </select>
+                </div>
+
+                <!-- Priority Filter -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ระดับความสำคัญ (Priority)</label>
+                    <select id="priorityFilter" class="w-full bg-emerald-50/40 border border-emerald-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white">
+                        <option value="ALL">ทุกระดับ</option>
+                    </select>
+                </div>
+
+                <!-- Assignee Filter -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">ช่างผู้รับผิดชอบ (Assignee)</label>
+                    <select id="assigneeFilter" class="w-full bg-emerald-50/40 border border-emerald-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-emerald-500 focus:bg-white">
+                        <option value="ALL">ทุกคน</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <!-- Total Tickets -->
+            <div class="bg-white border border-emerald-100 rounded-2xl p-4 flex items-center justify-between print-card shadow-sm hover:shadow-md transition-shadow">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">รายการแจ้งซ่อมทั้งหมด</p>
+                    <p id="kpiTotal" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+                    <span id="kpiTotalSub" class="text-[10px] text-slate-500 mt-0.5 block">จากทั้งหมดในระบบ</span>
+                </div>
+                <div class="p-3 bg-emerald-100/80 border border-emerald-200 text-emerald-700 rounded-xl">
+                    <i data-lucide="ticket" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <!-- In Progress / Pending -->
+            <div class="bg-white border border-emerald-100 rounded-2xl p-4 flex items-center justify-between print-card shadow-sm hover:shadow-md transition-shadow">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">กำลังดำเนินการ / ค้างอยู่</p>
+                    <p id="kpiPending" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+                    <span id="kpiPendingRate" class="text-[10px] text-amber-600/90 mt-0.5 block">0% ของงานทั้งหมด</span>
+                </div>
+                <div class="p-3 bg-amber-50 border border-amber-200 text-amber-600 rounded-xl">
+                    <i data-lucide="clock" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <!-- Resolved Tickets -->
+            <div class="bg-white border border-emerald-100 rounded-2xl p-4 flex items-center justify-between print-card shadow-sm hover:shadow-md transition-shadow">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">แก้ไขเสร็จสิ้นแล้ว</p>
+                    <p id="kpiResolved" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+                    <span id="kpiResolvedRate" class="text-[10px] text-emerald-600/90 mt-0.5 block">0% Success Rate</span>
+                </div>
+                <div class="p-3 bg-emerald-100 border border-emerald-200 text-emerald-600 rounded-xl">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <!-- Avg Resolution Time -->
+            <div class="bg-white border border-emerald-100 rounded-2xl p-4 flex items-center justify-between print-card shadow-sm hover:shadow-md transition-shadow">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">เวลาเฉลี่ยในการแก้ไข</p>
+                    <p id="kpiAvgTime" class="text-2xl font-bold text-teal-600 mt-1">0<span class="text-xs font-normal text-slate-500"> ชม.</span></p>
+                    <span class="text-[10px] text-teal-600/90 mt-0.5 block">Avg Resolution Time</span>
+                </div>
+                <div class="p-3 bg-teal-50 border border-teal-200 text-teal-600 rounded-xl">
+                    <i data-lucide="timer" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <!-- Avg CSAT Score -->
+            <div class="bg-white border border-emerald-100 rounded-2xl p-4 flex items-center justify-between print-card shadow-sm hover:shadow-md transition-shadow">
+                <div>
+                    <p class="text-xs font-medium text-slate-500">ความพึงพอใจเฉลี่ย</p>
+                    <p id="kpiCSAT" class="text-2xl font-bold text-emerald-700 mt-1">0.0<span class="text-xs font-normal text-slate-500"> / 5.0</span></p>
+                    <span id="kpiCSATStar" class="text-[10px] text-amber-500 mt-0.5 block">★ ★ ★ ★ ★</span>
+                </div>
+                <div class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-600 rounded-xl">
+                    <i data-lucide="smile" class="w-6 h-6"></i>
+                </div>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Chart 1: Daily/Monthly Trend -->
+            <div class="lg:col-span-2 bg-white border border-emerald-100 rounded-2xl p-5 print-card shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i>
+                            แนวโน้มการแจ้งซ่อมย้อนหลัง (Time Series Trend)
+                        </h3>
+                        <p class="text-xs text-slate-500">จำนวนการแจ้งซ่อมเปรียบเทียบตามวันที่</p>
+                    </div>
+                </div>
+                <div class="h-64 relative">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart 2: Status Breakdown -->
+            <div class="bg-white border border-emerald-100 rounded-2xl p-5 print-card shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-600"></i>
+                            สัดส่วนตามสถานะ (Status)
+                        </h3>
+                        <p class="text-xs text-slate-500">กระจายตามสถานะดำเนินงาน</p>
+                    </div>
+                </div>
+                <div class="h-64 relative flex items-center justify-center">
+                    <canvas id="statusChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart 3: Problem Categories -->
+            <div class="bg-white border border-emerald-100 rounded-2xl p-5 print-card shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-600"></i>
+                            จำแนกตามประเภทปัญหา (Category)
+                        </h3>
+                        <p class="text-xs text-slate-500">ฮาร์ดแวร์, ซอฟต์แวร์, เครือข่าย ฯลฯ</p>
+                    </div>
+                </div>
+                <div class="h-64 relative">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart 4: Department Distribution -->
+            <div class="bg-white border border-emerald-100 rounded-2xl p-5 print-card shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="building-2" class="w-4 h-4 text-emerald-600"></i>
+                            จำนวนการแจ้งซ่อมแยกตามแผนก (Department)
+                        </h3>
+                        <p class="text-xs text-slate-500">แผนกที่มีการขอรับบริการมากที่สุด</p>
+                    </div>
+                </div>
+                <div class="h-64 relative">
+                    <canvas id="deptChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart 5: Technician Workload -->
+            <div class="bg-white border border-emerald-100 rounded-2xl p-5 print-card shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="users" class="w-4 h-4 text-emerald-600"></i>
+                            ภาระงานช่างไอที (Technician Workload)
+                        </h3>
+                        <p class="text-xs text-slate-500">จำนวนเคสรับผิดชอบแบ่งตามเจ้าหน้าที่</p>
+                    </div>
+                </div>
+                <div class="h-64 relative">
+                    <canvas id="techChart"></canvas>
+                </div>
+            </div>
+
+        </section>
+
+        <section class="bg-white border border-emerald-100 rounded-2xl p-5 print-card shadow-sm">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="list-filter" class="w-4 h-4 text-emerald-600"></i>
+                        ตารางรายละเอียดการแจ้งซ่อม (Repair Requests Data Table)
+                    </h3>
+                    <p class="text-xs text-slate-500">แสดงผลข้อมูลที่ผ่านการกรองตามเงื่อนไข (<span id="showingCount">0</span> รายการ)</p>
+                </div>
+                <div class="text-xs text-slate-500 no-print">
+                    หน้า <span id="currentPageNum" class="text-emerald-700 font-bold">1</span> จาก <span id="totalPagesNum">1</span>
+                </div>
+            </div>
+
+            <!-- Table Container -->
+            <div class="overflow-x-auto border border-emerald-100 rounded-xl">
+                <table class="w-full text-left text-xs text-slate-700">
+                    <thead class="bg-emerald-100/70 text-emerald-900 uppercase tracking-wider font-semibold border-b border-emerald-200">
+                        <tr>
+                            <th class="py-3 px-4">Ticket ID</th>
+                            <th class="py-3 px-4">วันที่แจ้ง</th>
+                            <th class="py-3 px-4">ผู้แจ้ง / แผนก</th>
+                            <th class="py-3 px-4">หมวดหมู่</th>
+                            <th class="py-3 px-4">รายละเอียดปัญหา</th>
+                            <th class="py-3 px-4 text-center">ความสำคัญ</th>
+                            <th class="py-3 px-4 text-center">สถานะ</th>
+                            <th class="py-3 px-4">ผู้ดูแล</th>
+                            <th class="py-3 px-4 text-center">เวลาแก้ไข</th>
+                            <th class="py-3 px-4 text-center">คะแนน</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-emerald-100/60">
+                        <!-- Dynamic Rows loaded via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="flex items-center justify-between mt-4 no-print">
+                <p class="text-xs text-slate-500">แสดงข้อมูลแบบแบ่งหน้า (10 รายการต่อหน้า)</p>
+                <div class="flex gap-2">
+                    <button id="prevPageBtn" class="bg-white hover:bg-emerald-50 border border-emerald-200 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1.5 rounded-lg text-xs font-medium transition shadow-sm">
+                        ก่อนหน้า
+                    </button>
+                    <button id="nextPageBtn" class="bg-white hover:bg-emerald-50 border border-emerald-200 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-1.5 rounded-lg text-xs font-medium transition shadow-sm">
+                        ถัดไป
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Default Mock Dataset representing 'ระบบแจ้งซ่อม IT - Repairs.csv'
+        const SAMPLE_DATA = [
+            { id: "REQ-2026-001", date: "2026-08-01", name: "สมชาย ใจดี", dept: "บัญชีและการเงิน", category: "Hardware", issue: "เครื่องคอมพิวเตอร์เปิดไม่ติด มีเสียงตี๊ดยาว", priority: "สูงมาก", status: "แก้ไขแล้ว", assignee: "ช่างอนันต์", duration: 1.5, rating: 5 },
+            { id: "REQ-2026-002", date: "2026-08-01", name: "วิภาวี รักดี", dept: "การตลาด", category: "Software", issue: "เข้าใช้งานโปรแกรม ERP ไม่ได้ แจ้ง Error Code 500", priority: "สูง", status: "แก้ไขแล้ว", assignee: "ช่างสมศักดิ์", duration: 2.0, rating: 4 },
+            { id: "REQ-2026-003", date: "2026-08-02", name: "ณัฐพล สุขสันต์", dept: "ฝ่ายขาย", category: "Network", issue: "Wi-Fi ชั้น 3 หลุดบ่อย เชื่อมต่ออินเทอร์เน็ตไม่ได้", priority: "ปานกลาง", status: "กำลังดำเนินการ", assignee: "ช่างเดชา", duration: 0, rating: 0 },
+            { id: "REQ-2026-004", date: "2026-08-02", name: "ศิริพร บุญมี", dept: "ทรัพยากรบุคคล (HR)", category: "Printer/Peripheral", issue: "ปริ้นเตอร์ Ricoh กระดาษติด และหมึกจาง", priority: "ต่ำ", status: "แก้ไขแล้ว", assignee: "ช่างอนันต์", duration: 0.8, rating: 5 },
+            { id: "REQ-2026-005", date: "2026-08-03", name: "กิตติพงษ์ ยอดชาย", dept: "คลังสินค้า", category: "Account/Access", issue: "ขอรีเซ็ตรหัสผ่านอีเมลและ VPN สำหรับทำงานนอกสถานที่", priority: "ปานกลาง", status: "แก้ไขแล้ว", assignee: "ช่างสมศักดิ์", duration: 0.5, rating: 4 },
+            { id: "REQ-2026-006", date: "2026-08-03", name: "ปรียานุช มั่นคง", dept: "วิจัยและพัฒนา", category: "Software", issue: "ขอลงโปรแกรม AutoCAD 2026 เพิ่มเติม", priority: "ต่ำ", status: "รอดำเนินการ", assignee: "ยังไม่มอบหมาย", duration: 0, rating: 0 },
+            { id: "REQ-2026-007", date: "2026-08-04", name: "ธนกฤต ชัยชนะ", dept: "ฝ่ายผลิต", category: "Hardware", issue: "หน้าจอ Monitor ดับๆ ติดๆ จอกระพริบ", priority: "สูง", status: "แก้ไขแล้ว", assignee: "ช่างเดชา", duration: 3.2, rating: 4 },
+            { id: "REQ-2026-008", date: "2026-08-04", name: "กนกวรรณ ศรีสุข", dept: "จัดซื้อ", category: "Network", issue: "สาย LAN ขั้วหัก ไม่สามารถต่อ Network ได้", priority: "ปานกลาง", status: "แก้ไขแล้ว", assignee: "ช่างอนันต์", duration: 1.0, rating: 5 },
+            { id: "REQ-2026-009", date: "2026-08-05", name: "อนุชา เจริญ", dept: "บัญชีและการเงิน", category: "Software", issue: "ไฟล์ Excel ติดไวรัส หรือโดนสแกนเปิดไม่ได้", priority: "สูงมาก", status: "กำลังดำเนินการ", assignee: "ช่างสมศักดิ์", duration: 0, rating: 0 },
+            { id: "REQ-2026-010", date: "2026-08-05", name: "นภาลัย วงศ์สว่าง", dept: "การตลาด", category: "Printer/Peripheral", issue: "สแกนเนอร์ไม่ส่งไฟล์เข้าเครื่องคอมพิวเตอร์", priority: "ต่ำ", status: "ยกเลิก", assignee: "ช่างเดชา", duration: 0, rating: 0 },
+            { id: "REQ-2026-011", date: "2026-08-06", name: "สุรศักดิ์ ตั้งใจ", dept: "ฝ่ายขาย", category: "Hardware", issue: "Notebook ชาร์จไฟไม่เข้า แบตเตอรี่เสื่อมสภาพ", priority: "สูง", status: "แก้ไขแล้ว", assignee: "ช่างอนันต์", duration: 4.5, rating: 5 },
+            { id: "REQ-2026-012", date: "2026-08-06", name: "อารียา นามดี", dept: "ทรัพยากรบุคคล (HR)", category: "Account/Access", issue: "ขอเปิดสิทธิ์เข้าใช้โฟลเดอร์ Share Drive พนักงานใหม่", priority: "ปานกลาง", status: "แก้ไขแล้ว", assignee: "ช่างสมศักดิ์", duration: 0.6, rating: 4 },
+            { id: "REQ-2026-013", date: "2026-08-07", name: "พงศธร รัตนะ", dept: "คลังสินค้า", category: "Hardware", issue: "Barcode Scanner อ่านบาร์โค้ดไม่ติด", priority: "สูง", status: "แก้ไขแล้ว", assignee: "ช่างเดชา", duration: 1.2, rating: 5 },
+            { id: "REQ-2026-014", date: "2026-08-07", name: "วรรณิสา บุญส่ง", dept: "จัดซื้อ", category: "Software", issue: "Microsoft Teams ไม่ยินยอมให้แชร์หน้าจอ", priority: "ต่ำ", status: "รอดำเนินการ", assignee: "ยังไม่มอบหมาย", duration: 0, rating: 0 },
+            { id: "REQ-2026-015", date: "2026-08-08", name: "จิรายุ สมบูรณ์", dept: "ฝ่ายผลิต", category: "Network", issue: "ระบบ IP Phone โทรออกสายภายนอกไม่ได้", priority: "สูงมาก", status: "กำลังดำเนินการ", assignee: "ช่างอนันต์", duration: 0, rating: 0 }
+        ];
+
+        // Global State Variables
+        let rawData = [...SAMPLE_DATA];
+        let filteredData = [...SAMPLE_DATA];
+        let currentPage = 1;
+        const pageSize = 10;
+        let chartInstances = {};
+
+        const searchInput = document.getElementById('searchInput');
+        const monthFilter = document.getElementById('monthFilter');
+        const statusFilter = document.getElementById('statusFilter');
+        const categoryFilter = document.getElementById('categoryFilter');
+        const deptFilter = document.getElementById('deptFilter');
+        const priorityFilter = document.getElementById('priorityFilter');
+        const assigneeFilter = document.getElementById('assigneeFilter');
+        const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+        const csvFileInput = document.getElementById('csvFileInput');
+        const resetDataBtn = document.getElementById('resetDataBtn');
+
+        const THAI_MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+
+        function getMonthKey(dateStr) {
+            if (!dateStr) return '';
+            const cleanStr = String(dateStr).trim();
+            const parts = cleanStr.split('-');
+            if (parts.length >= 2) {
+                return `${parts[0]}-${parts[1].padStart(2, '0')}`;
+            }
+            const d = new Date(cleanStr);
+            if (!isNaN(d.getTime())) {
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                return `${y}-${m}`;
+            }
+            return '';
+        }
+
+        function formatMonthLabel(monthKey) {
+            if (!monthKey || monthKey === 'ALL') return 'ทุกเดือน';
+            const parts = monthKey.split('-');
+            if (parts.length === 2) {
+                const y = parseInt(parts[0], 10);
+                const mIdx = parseInt(parts[1], 10) - 1;
+                if (THAI_MONTHS[mIdx]) {
+                    return `${THAI_MONTHS[mIdx]} ${y + 543}`;
+                }
+            }
+            return monthKey;
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            initApp(rawData);
+        });
+
+        function initApp(data) {
+            rawData = [...data];
+            populateFilterOptions(rawData);
+            applyFilters();
+        }
+
+        // Helper to populate select dropdowns dynamically
+        function populateFilterOptions(data) {
+            const getUnique = (key) => ['ALL', ...new Set(data.map(item => item[key]).filter(Boolean))];
+
+            const uniqueMonths = [...new Set(data.map(item => getMonthKey(item.date)).filter(Boolean))].sort().reverse();
+            monthFilter.innerHTML = '<option value="ALL">ทุกเดือน</option>';
+            uniqueMonths.forEach(mKey => {
+                const optionNode = document.createElement('option');
+                optionNode.value = mKey;
+                optionNode.textContent = formatMonthLabel(mKey);
+                monthFilter.appendChild(optionNode);
+            });
+
+            populateSelect(statusFilter, getUnique('status'), 'ทุกสถานะ');
+            populateSelect(categoryFilter, getUnique('category'), 'ทุกหมวดหมู่');
+            populateSelect(deptFilter, getUnique('dept'), 'ทุกแผนก');
+            populateSelect(priorityFilter, getUnique('priority'), 'ทุกระดับ');
+            populateSelect(assigneeFilter, getUnique('assignee'), 'ทุกคน');
+        }
+
+        function populateSelect(selectElem, options, allLabel) {
+            const currentVal = selectElem.value;
+            selectElem.innerHTML = '';
+            options.forEach(opt => {
+                const optionNode = document.createElement('option');
+                optionNode.value = opt;
+                optionNode.textContent = opt === 'ALL' ? allLabel : opt;
+                selectElem.appendChild(optionNode);
+            });
+            if (options.includes(currentVal)) selectElem.value = currentVal;
+        }
+
+        function applyFilters() {
+            const query = searchInput.value.toLowerCase().trim();
+            const monthVal = monthFilter.value;
+            const statusVal = statusFilter.value;
+            const catVal = categoryFilter.value;
+            const deptVal = deptFilter.value;
+            const priorityVal = priorityFilter.value;
+            const assigneeVal = assigneeFilter.value;
+
+            filteredData = rawData.filter(item => {
+                const itemMonth = getMonthKey(item.date);
+                const matchMonth = monthVal === 'ALL' || itemMonth === monthVal;
+
+                const matchQuery = !query || 
+                    (item.id && String(item.id).toLowerCase().includes(query)) ||
+                    (item.name && String(item.name).toLowerCase().includes(query)) ||
+                    (item.issue && String(item.issue).toLowerCase().includes(query)) ||
+                    (item.dept && String(item.dept).toLowerCase().includes(query));
+
+                const matchStatus = statusVal === 'ALL' || item.status === statusVal;
+                const matchCat = catVal === 'ALL' || item.category === catVal;
+                const matchDept = deptVal === 'ALL' || item.dept === deptVal;
+                const matchPriority = priorityVal === 'ALL' || item.priority === priorityVal;
+                const matchAssignee = assigneeVal === 'ALL' || item.assignee === assigneeVal;
+
+                return matchMonth && matchQuery && matchStatus && matchCat && matchDept && matchPriority && matchAssignee;
+            });
+
+            currentPage = 1;
+            updateKPIs();
+            renderTable();
+            renderCharts();
+        }
+
+        // Clear Filters Event Listener
+        clearFiltersBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            monthFilter.value = 'ALL';
+            statusFilter.value = 'ALL';
+            categoryFilter.value = 'ALL';
+            deptFilter.value = 'ALL';
+            priorityFilter.value = 'ALL';
+            assigneeFilter.value = 'ALL';
+            applyFilters();
+        });
+
+        // Add Input Listeners to Filter Controls
+        [searchInput, monthFilter, statusFilter, categoryFilter, deptFilter, priorityFilter, assigneeFilter].forEach(elem => {
+            elem.addEventListener('input', applyFilters);
+            elem.addEventListener('change', applyFilters);
+        });
+
+        function updateKPIs() {
+            const total = filteredData.length;
+            const resolvedList = filteredData.filter(i => i.status === 'แก้ไขแล้ว' || i.status === 'Resolved' || i.status === 'Completed');
+            const pendingList = filteredData.filter(i => i.status === 'รอดำเนินการ' || i.status === 'กำลังดำเนินการ' || i.status === 'Pending' || i.status === 'In Progress');
+
+            const resolvedCount = resolvedList.length;
+            const pendingCount = pendingList.length;
+
+            const resolvedRate = total > 0 ? ((resolvedCount / total) * 100).toFixed(1) : 0;
+            const pendingRate = total > 0 ? ((pendingCount / total) * 100).toFixed(1) : 0;
+
+            // Avg Duration for resolved items
+            const totalDuration = resolvedList.reduce((sum, item) => sum + (parseFloat(item.duration) || 0), 0);
+            const avgDuration = resolvedCount > 0 ? (totalDuration / resolvedCount).toFixed(1) : '0.0';
+
+            // Avg CSAT Rating for rated items
+            const ratedList = filteredData.filter(i => parseFloat(i.rating) > 0);
+            const totalRating = ratedList.reduce((sum, item) => sum + parseFloat(item.rating), 0);
+            const avgCSAT = ratedList.length > 0 ? (totalRating / ratedList.length).toFixed(1) : '0.0';
+
+            // Update DOM Elements
+            document.getElementById('kpiTotal').textContent = total.toLocaleString();
+            document.getElementById('kpiPending').textContent = pendingCount.toLocaleString();
+            document.getElementById('kpiPendingRate').textContent = `${pendingRate}% ของงานทั้งหมด`;
+            document.getElementById('kpiResolved').textContent = resolvedCount.toLocaleString();
+            document.getElementById('kpiResolvedRate').textContent = `${resolvedRate}% Success Rate`;
+            document.getElementById('kpiAvgTime').innerHTML = `${avgDuration}<span class="text-xs font-normal text-slate-500"> ชม.</span>`;
+            document.getElementById('kpiCSAT').innerHTML = `${avgCSAT}<span class="text-xs font-normal text-slate-500"> / 5.0</span>`;
+            
+            const starCount = Math.min(5, Math.max(0, Math.round(parseFloat(avgCSAT))));
+            document.getElementById('kpiCSATStar').textContent = '★'.repeat(starCount) + '☆'.repeat(5 - starCount);
+        }
+
+        function renderTable() {
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = '';
+
+            const totalPages = Math.ceil(filteredData.length / pageSize) || 1;
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            document.getElementById('showingCount').textContent = filteredData.length;
+            document.getElementById('currentPageNum').textContent = currentPage;
+            document.getElementById('totalPagesNum').textContent = totalPages;
+
+            document.getElementById('prevPageBtn').disabled = currentPage === 1;
+            document.getElementById('nextPageBtn').disabled = currentPage === totalPages;
+
+            const startIdx = (currentPage - 1) * pageSize;
+            const pageData = filteredData.slice(startIdx, startIdx + pageSize);
+
+            if (pageData.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="10" class="py-8 text-center text-slate-400">
+                            <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                            ไม่พบข้อมูลการแจ้งซ่อมที่ตรงกับเงื่อนไข
+                        </td>
+                    </tr>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            pageData.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-emerald-50/50 transition-colors";
+
+                // Priority Badge Color (Light Theme)
+                let prioColor = "bg-slate-100 text-slate-700";
+                if (item.priority === 'สูงมาก' || item.priority === 'Critical') prioColor = "bg-rose-100 text-rose-700 border border-rose-200";
+                else if (item.priority === 'สูง' || item.priority === 'High') prioColor = "bg-orange-100 text-orange-700 border border-orange-200";
+                else if (item.priority === 'ปานกลาง' || item.priority === 'Medium') prioColor = "bg-amber-100 text-amber-700 border border-amber-200";
+                else if (item.priority === 'ต่ำ' || item.priority === 'Low') prioColor = "bg-emerald-100 text-emerald-800 border border-emerald-200";
+
+                // Status Badge Color (Light Theme)
+                let statusColor = "bg-slate-100 text-slate-700";
+                if (item.status === 'แก้ไขแล้ว' || item.status === 'Resolved' || item.status === 'Completed') statusColor = "bg-emerald-100 text-emerald-800 border border-emerald-300";
+                else if (item.status === 'กำลังดำเนินการ' || item.status === 'In Progress') statusColor = "bg-sky-100 text-sky-800 border border-sky-200";
+                else if (item.status === 'รอดำเนินการ' || item.status === 'Pending') statusColor = "bg-amber-100 text-amber-800 border border-amber-200";
+                else if (item.status === 'ยกเลิก' || item.status === 'Cancelled') statusColor = "bg-slate-200 text-slate-600 border border-slate-300";
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-mono font-medium text-emerald-700">${item.id || '-'}</td>
+                    <td class="py-3 px-4 whitespace-nowrap text-slate-600">${item.date || '-'}</td>
+                    <td class="py-3 px-4">
+                        <div class="font-medium text-slate-800">${item.name || '-'}</div>
+                        <div class="text-[10px] text-slate-500">${item.dept || '-'}</div>
+                    </td>
+                    <td class="py-3 px-4 text-slate-700">${item.category || '-'}</td>
+                    <td class="py-3 px-4 max-w-xs truncate text-slate-700" title="${item.issue}">${item.issue || '-'}</td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${prioColor}">${item.priority || '-'}</span>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${statusColor}">${item.status || '-'}</span>
+                    </td>
+                    <td class="py-3 px-4 text-slate-700">${item.assignee || 'ยังไม่มอบหมาย'}</td>
+                    <td class="py-3 px-4 text-center text-slate-700">${item.duration ? item.duration + ' ชม.' : '-'}</td>
+                    <td class="py-3 px-4 text-center font-semibold text-amber-500">${item.rating ? '★ ' + item.rating : '-'}</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+
+            lucide.createIcons();
+        }
+
+        // Pagination Button Listeners
+        document.getElementById('prevPageBtn').addEventListener('click', () => {
+            if (currentPage > 1) {
+                currentPage--;
+                renderTable();
+            }
+        });
+
+        document.getElementById('nextPageBtn').addEventListener('click', () => {
+            const totalPages = Math.ceil(filteredData.length / pageSize);
+            if (currentPage < totalPages) {
+                currentPage++;
+                renderTable();
+            }
+        });
+
+        function renderCharts() {
+            const createOrUpdateChart = (canvasId, type, config) => {
+                if (chartInstances[canvasId]) {
+                    chartInstances[canvasId].destroy();
+                }
+                const canvasElem = document.getElementById(canvasId);
+                if (!canvasElem) return;
+                const ctx = canvasElem.getContext('2d');
+                chartInstances[canvasId] = new Chart(ctx, config);
+            };
+
+            // Chart Light Theme Defaults
+            Chart.defaults.color = '#475569';
+            Chart.defaults.font.family = 'Sarabun';
+
+            // --- Chart 1: Time Series Trend ---
+            const dateCounts = {};
+            filteredData.forEach(item => {
+                const dateKey = item.date || 'ไม่ระบุ';
+                dateCounts[dateKey] = (dateCounts[dateKey] || 0) + 1;
+            });
+            const sortedDates = Object.keys(dateCounts).sort();
+
+            createOrUpdateChart('trendChart', 'line', {
+                type: 'line',
+                data: {
+                    labels: sortedDates,
+                    datasets: [{
+                        label: 'จำนวนเรื่องแจ้งซ่อม',
+                        data: sortedDates.map(d => dateCounts[d]),
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.35,
+                        pointBackgroundColor: '#059669'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: '#f1f5f9' } },
+                        y: { grid: { color: '#f1f5f9' }, beginAtZero: true, ticks: { precision: 0 } }
+                    }
+                }
+            });
+
+            // --- Chart 2: Status Breakdown ---
+            const statusCounts = {};
+            filteredData.forEach(item => {
+                const st = item.status || 'อื่นๆ';
+                statusCounts[st] = (statusCounts[st] || 0) + 1;
+            });
+
+            createOrUpdateChart('statusChart', 'doughnut', {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(statusCounts),
+                    datasets: [{
+                        data: Object.values(statusCounts),
+                        backgroundColor: ['#10b981', '#0284c7', '#f59e0b', '#94a3b8', '#e11d48', '#8b5cf6'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, padding: 15 } }
+                    },
+                    cutout: '70%'
+                }
+            });
+
+            // --- Chart 3: Problem Categories ---
+            const catCounts = {};
+            filteredData.forEach(item => {
+                const c = item.category || 'อื่นๆ';
+                catCounts[c] = (catCounts[c] || 0) + 1;
+            });
+
+            createOrUpdateChart('categoryChart', 'bar', {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(catCounts),
+                    datasets: [{
+                        label: 'จำนวนเคส',
+                        data: Object.values(catCounts),
+                        backgroundColor: '#34d399',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { grid: { color: '#f1f5f9' }, beginAtZero: true, ticks: { precision: 0 } }
+                    }
+                }
+            });
+
+            // --- Chart 4: Department Distribution ---
+            const deptCounts = {};
+            filteredData.forEach(item => {
+                const d = item.dept || 'ไม่ระบุ';
+                deptCounts[d] = (deptCounts[d] || 0) + 1;
+            });
+
+            createOrUpdateChart('deptChart', 'bar', {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(deptCounts),
+                    datasets: [{
+                        label: 'จำนวนการแจ้งซ่อม',
+                        data: Object.values(deptCounts),
+                        backgroundColor: '#059669',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: '#f1f5f9' }, beginAtZero: true, ticks: { precision: 0 } },
+                        y: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // --- Chart 5: Technician Workload ---
+            const techCounts = {};
+            filteredData.forEach(item => {
+                const tech = item.assignee || 'ยังไม่มอบหมาย';
+                techCounts[tech] = (techCounts[tech] || 0) + 1;
+            });
+
+            createOrUpdateChart('techChart', 'bar', {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(techCounts),
+                    datasets: [{
+                        label: 'จำนวนงานที่รับผิดชอบ',
+                        data: Object.values(techCounts),
+                        backgroundColor: '#14b8a6',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { grid: { color: '#f1f5f9' }, beginAtZero: true, ticks: { precision: 0 } }
+                    }
+                }
+            });
+        }
+
+        csvFileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function (results) {
+                    if (results.data && results.data.length > 0) {
+                        // Transform user CSV fields into standard dashboard model
+                        const parsedData = results.data.map((row, idx) => {
+                            // Smart Key Finder
+                            const findKey = (keywords) => {
+                                const keys = Object.keys(row);
+                                return keys.find(k => keywords.some(kw => k.toLowerCase().includes(kw.toLowerCase())));
+                            };
+
+                            const idKey = findKey(['id', 'ticket', 'รหัส', 'เลขที่', 'no']);
+                            const dateKey = findKey(['date', 'วันที่', 'time', 'เวลา']);
+                            const nameKey = findKey(['name', 'user', 'ผู้แจ้ง', 'ชื่อ', ' requester']);
+                            const deptKey = findKey(['dept', 'department', 'แผนก', 'ฝ่าย']);
+                            const catKey = findKey(['cat', 'category', 'ประเภท', 'หมวดหมู่']);
+                            const issueKey = findKey(['issue', 'detail', 'problem', 'อาการ', 'รายละเอียด', 'ปัญหา', 'request']);
+                            const prioKey = findKey(['prio', 'priority', 'ความสำคัญ', 'ความเร่งด่วน']);
+                            const statusKey = findKey(['status', 'สถานะ']);
+                            const assigneeKey = findKey(['assign', 'tech', 'ช่าง', 'ผู้รับผิดชอบ', 'ผู้ดูแล']);
+                            const durationKey = findKey(['duration', 'time_taken', 'เวลา', 'ชั่วโมง', 'hrs']);
+                            const ratingKey = findKey(['score', 'rating', 'csat', 'คะแนน', 'ประเมิน']);
+
+                            return {
+                                id: row[idKey] || `REQ-${idx + 1001}`,
+                                date: row[dateKey] || new Date().toISOString().split('T')[0],
+                                name: row[nameKey] || 'ไม่ระบุชื่อ',
+                                dept: row[deptKey] || 'ทั่วไป',
+                                category: row[catKey] || 'อื่นๆ',
+                                issue: row[issueKey] || 'ไม่มีรายละเอียด',
+                                priority: row[prioKey] || 'ปานกลาง',
+                                status: row[statusKey] || 'รอดำเนินการ',
+                                assignee: row[assigneeKey] || 'ยังไม่มอบหมาย',
+                                duration: parseFloat(row[durationKey]) || 0,
+                                rating: parseFloat(row[ratingKey]) || 0
+                            };
+                        });
+
+                        initApp(parsedData);
+                    }
+                },
+                error: function (err) {
+                    console.error("CSV Parsing Error:", err);
+                }
+            });
+        });
+
+        // Reset Data Button Event Listener
+        resetDataBtn.addEventListener('click', () => {
+            initApp(SAMPLE_DATA);
+            csvFileInput.value = '';
+        });
+    </script>
+</body>
+</html>
